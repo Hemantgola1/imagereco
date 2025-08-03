@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Object Detection</title>
+  <style>
+    body {
+      text-align: center;
+      font-family: sans-serif;
+    }
+    video, canvas {
+      width: 100%;
+      max-width: 500px;
+      border: 2px solid black;
+      display: block;
+      margin: 10px auto;
+    }
+  </style>
+  <!-- TensorFlow.js and COCO-SSD model -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+</head>
+<body>
+  <h1>Live Object Detection</h1>
+  <video id="video" autoplay playsinline></video>
+  <canvas id="canvas"></canvas>
+
+  <script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    // Start the webcam stream
+    navigator.mediaDevices.getUserMedia({ video: true })
+      .then((stream) => {
+        video.srcObject = stream;
+      })
+      .catch((err) => {
+        console.error("Camera access error:", err);
+      });
+
+    // Once video is loaded, start detection
+    video.addEventListener('loadeddata', async () => {
+      const model = await cocoSsd.load();
+      detectFrame(model);
+    });
+
+    function detectFrame(model) {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+
+      model.detect(video).then(predictions => {
+        drawPredictions(predictions);
+        requestAnimationFrame(() => detectFrame(model));
+      });
+    }
+
+    function drawPredictions(predictions) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      predictions.forEach(pred => {
+        const [x, y, width, height] = pred.bbox;
+
+        // Draw rectangle
+        ctx.beginPath();
+        ctx.rect(x, y, width, height);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'red';
+        ctx.stroke();
+
+        // Draw label
+        ctx.fillStyle = 'red';
+        ctx.font = '16px Arial';
+        ctx.fillText(pred.class, x + 5, y > 20 ? y - 5 : y + 15);
+      });
+    }
+  </script>
+</body>
+</html>
